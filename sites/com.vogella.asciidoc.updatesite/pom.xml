@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>com.vogella.asciidoc</groupId>
+    <groupId>com.vogella.eclipse.asciidoc</groupId>
     <artifactId>com.vogella.asciidoc.parent</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <relativePath>../../pom.xml</relativePath>
