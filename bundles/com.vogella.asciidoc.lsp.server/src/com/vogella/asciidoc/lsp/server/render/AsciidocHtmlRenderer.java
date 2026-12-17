@@ -840,7 +840,7 @@ public class AsciidocHtmlRenderer {
 
 	private static final String STYLE = """
 			body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-			  max-width: 60em; margin: auto; padding: 1em; line-height: 1.5; }
+			  padding: 1em; line-height: 1.5; }
 			pre { background: #f5f5f5; padding: 0.6em; border-radius: 4px; overflow: auto; }
 			code { background: #f5f5f5; border-radius: 3px; padding: 0.1em 0.3em; }
 			pre code { background: none; padding: 0; }
