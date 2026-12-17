@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 import org.eclipse.core.runtime.ILog;
+import org.eclipse.swt.SWTException;
 import org.eclipse.swt.browser.Browser;
 
 /**
@@ -24,15 +25,23 @@ final class MermaidScript {
 	/** Runs mermaid.js on the page, then restores the scroll position, which the diagrams shift. */
 	static void renderDiagrams(Browser browser, Double scrollY) {
 		String source = script();
-		if (source == null || !browser.execute(source)) {
+		if (source == null) {
 			return;
 		}
+		// execute() returns false on GTK although the script runs, so the result is not checked.
+		browser.execute(source);
 		String restoreScroll = scrollY != null ? "window.scrollTo(0, " + scrollY + ");" : "";
-		browser.execute("""
-				mermaid.initialize({ startOnLoad: false,
-				  theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default' });
-				mermaid.run({ querySelector: 'pre.mermaid' }).finally(() => { %s });
-				""".formatted(restoreScroll));
+		try {
+			browser.evaluate("""
+					mermaid.initialize({ startOnLoad: false,
+					  theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default' });
+					mermaid.run({ querySelector: 'pre.mermaid' })
+					  .catch(console.error)
+					  .finally(() => { %s });
+					""".formatted(restoreScroll));
+		} catch (SWTException e) {
+			ILog.of(MermaidScript.class).error("Could not run mermaid.js on the page", e);
+		}
 	}
 
 	private static synchronized String script() {
@@ -42,7 +51,9 @@ final class MermaidScript {
 					ILog.of(MermaidScript.class).error("Missing " + RESOURCE);
 					return null;
 				}
-				script = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+				// The bundle's last statement evaluates to the mermaid object, which WebKit cannot
+				// return to SWT. Ending with undefined avoids that.
+				script = new String(in.readAllBytes(), StandardCharsets.UTF_8) + "\n;undefined;";
 			} catch (IOException e) {
 				ILog.of(MermaidScript.class).error("Could not read " + RESOURCE, e);
 				return null;
