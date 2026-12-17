@@ -147,7 +147,7 @@ The properties file must point at `apache-maven-3.9.11-bin.zip`.
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>com.vogella.asciidoc</groupId>
+  <groupId>com.vogella.eclipse.asciidoc</groupId>
   <artifactId>com.vogella.asciidoc.parent</artifactId>
   <version>1.0.0-SNAPSHOT</version>
   <packaging>pom</packaging>
@@ -908,7 +908,7 @@ Time box: if it is not green after two honest attempts, delete the `tests/com.vo
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <parent>
-    <groupId>com.vogella.asciidoc</groupId>
+    <groupId>com.vogella.eclipse.asciidoc</groupId>
     <artifactId>com.vogella.asciidoc.parent</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <relativePath>../../pom.xml</relativePath>

@@ -3,12 +3,43 @@
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>com.vogella.asciidoc</groupId>
+  <groupId>com.vogella.eclipse.asciidoc</groupId>
   <artifactId>com.vogella.asciidoc.parent</artifactId>
   <version>1.0.0-SNAPSHOT</version>
   <packaging>pom</packaging>
 
+  <name>vogella AsciiDoc Editor</name>
+  <description>AsciiDoc editor for the Eclipse IDE based on LSP4E and TM4E, built and maintained by vogella GmbH.</description>
+  <url>https://github.com/vogellacompany/eclipse-asciidoc</url>
+
+  <licenses>
+    <license>
+      <name>Eclipse Public License - v 2.0</name>
+      <url>https://www.eclipse.org/legal/epl-2.0/</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
+  <developers>
+    <developer>
+      <name>Lars Vogel</name>
+      <email>Lars.Vogel@vogella.com</email>
+      <organization>vogella GmbH</organization>
+      <organizationUrl>https://www.vogella.com</organizationUrl>
+    </developer>
+  </developers>
+
+  <scm>
+    <connection>scm:git:https://github.com/vogellacompany/eclipse-asciidoc.git</connection>
+    <developerConnection>scm:git:git@github.com:vogellacompany/eclipse-asciidoc.git</developerConnection>
+    <url>https://github.com/vogellacompany/eclipse-asciidoc</url>
+  </scm>
+
   <properties>
+    <!-- same value as .mvn/maven.config, so the parent published to Maven Central resolves it -->
+    <tycho.version>5.0.4</tycho.version>
+    <!-- modules without Java set this to package, see docs/maven-central.md -->
+    <central.placeholder.phase>none</central.placeholder.phase>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <!-- Maven 3.10 pins outputTimestamp to 1980, from which Tycho takes the qualifier; ISO 8601 since a bare yyyyMMddHHmm reads as epoch seconds -->
     <maven.build.timestamp.format>yyyy-MM-dd'T'HH:mm:ss'Z'</maven.build.timestamp.format>
@@ -100,4 +131,111 @@
     <module>features</module>
     <module>sites</module>
   </modules>
+
+  <profiles>
+    <!-- Publishes the bundles and features to Maven Central, see docs/maven-central.md -->
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.eclipse.tycho</groupId>
+            <artifactId>tycho-packaging-plugin</artifactId>
+            <version>${tycho.version}</version>
+            <configuration>
+              <!-- the parent carries the metadata Central requires -->
+              <removeParent>false</removeParent>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.eclipse.tycho</groupId>
+            <artifactId>tycho-source-plugin</artifactId>
+            <version>${tycho.version}</version>
+            <executions>
+              <execution>
+                <id>plugin-source</id>
+                <goals>
+                  <goal>plugin-source</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <version>3.12.0</version>
+            <executions>
+              <execution>
+                <id>attach-javadocs</id>
+                <goals>
+                  <goal>jar</goal>
+                </goals>
+                <configuration>
+                  <doclint>none</doclint>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <!-- placeholder sources and javadoc jars for modules without Java, which Central still requires -->
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-jar-plugin</artifactId>
+            <version>3.4.2</version>
+            <executions>
+              <execution>
+                <id>placeholder-sources</id>
+                <phase>${central.placeholder.phase}</phase>
+                <goals>
+                  <goal>jar</goal>
+                </goals>
+                <configuration>
+                  <classifier>sources</classifier>
+                  <classesDirectory>${maven.multiModuleProjectDirectory}/releng/central-placeholder</classesDirectory>
+                </configuration>
+              </execution>
+              <execution>
+                <id>placeholder-javadoc</id>
+                <phase>${central.placeholder.phase}</phase>
+                <goals>
+                  <goal>jar</goal>
+                </goals>
+                <configuration>
+                  <classifier>javadoc</classifier>
+                  <classesDirectory>${maven.multiModuleProjectDirectory}/releng/central-placeholder</classesDirectory>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.8</version>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+                <configuration>
+                  <skip>false</skip>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.11.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
+              <autoPublish>true</autoPublish>
+              <waitUntil>published</waitUntil>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>
