@@ -50,6 +50,106 @@ public class AsciidocHtmlRendererTest {
     }
 
     @Test
+    public void testListWrapsContinuationLines() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "* Item 1\n* Item 2\nlong\nline\n* Item 3";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<ul>\n<li>Item 1</li>\n<li>Item 2 long line</li>\n<li>Item 3</li>\n</ul>"), html);
+        assertEquals(1, countOccurrences(html, "<ul>"), html);
+        assertFalse(html.contains("<p>long"), html);
+    }
+
+    @Test
+    public void testListWrapsContinuationLinesInOrderedList() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = ". One\nwrapped part";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<ol>\n<li>One wrapped part</li>\n</ol>"), html);
+    }
+
+    @Test
+    public void testListBreaksOnDifferentListKind() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "* Item 1\n. One";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<ul>\n<li>Item 1</li>\n</ul>"), html);
+        assertTrue(html.contains("<ol>\n<li>One</li>\n</ol>"), html);
+    }
+
+    @Test
+    public void testListContinuationAfterNestedList() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "* Item 1\n** Item 2\nwrapped";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<li>Item 1<ul>\n<li>Item 2 wrapped</li>\n</ul>\n</li>\n</ul>"), html);
+    }
+
+    @Test
+    public void testParagraphKeepsListMarkerLiteral() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "long\nline\n* third long\nline";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<p>long\nline\n* third long\nline</p>"), html);
+        assertFalse(html.contains("<ul>"), html);
+    }
+
+    @Test
+    public void testListEndsAtEmptyLineThenParagraphKeepsMarker() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "* one long line\n* another\n\nlong\nline\n* third long\nline";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<ul>\n<li>one long line</li>\n<li>another</li>\n</ul>"), html);
+        assertTrue(html.contains("<p>long\nline\n* third long\nline</p>"), html);
+        assertEquals(1, countOccurrences(html, "<ul>"), html);
+    }
+
+    @Test
+    public void testParagraphKeepsDescriptionListMarkerLiteral() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "intro\nterm:: definition";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<p>intro\nterm:: definition</p>"), html);
+        assertFalse(html.contains("<dl>"), html);
+    }
+
+    @Test
+    public void testBlockTitleEndsListInsteadOfWrapping() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "* Item 1\n.Title\nsome text";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<ul>\n<li>Item 1</li>\n</ul>"), html);
+        assertFalse(html.contains("Item 1 .Title"), html);
+    }
+
+    @Test
+    public void testBlockDelimiterEndsListInsteadOfWrapping() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "* Item 1\n----\ncode\n----";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<ul>\n<li>Item 1</li>\n</ul>"), html);
+        assertFalse(html.contains("Item 1 ----"), html);
+        assertTrue(html.contains("code"), html);
+    }
+
+    @Test
+    public void testTableDelimiterEndsListInsteadOfWrapping() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "* Item 1\n|===\n|a|b\n|===";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<ul>\n<li>Item 1</li>\n</ul>"), html);
+        assertTrue(html.contains("<table"), html);
+    }
+
+    private static int countOccurrences(String text, String needle) {
+        int count = 0, idx = 0;
+        while ((idx = text.indexOf(needle, idx)) >= 0) {
+            count++;
+            idx += needle.length();
+        }
+        return count;
+    }
+
+    @Test
     public void testPlantUmlBlockRendersSvg() {
         AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
         String text = ".Greeting\n[plantuml, greeting, svg]\n----\nAlice -> Bob: hello\n----";
