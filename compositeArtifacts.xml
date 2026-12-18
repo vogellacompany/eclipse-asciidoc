@@ -2,10 +2,10 @@
 <?compositeArtifactRepository version='1.0.0'?>
 <repository name='vogella AsciiDoc Editor' type='org.eclipse.equinox.internal.p2.artifact.repository.CompositeArtifactRepository' version='1.0.0'>
   <properties size='2'>
-    <property name='p2.timestamp' value='1797598743000'/>
+    <property name='p2.timestamp' value='1797604535000'/>
     <property name='p2.atomic.composite.loading' value='true'/>
   </properties>
   <children size='1'>
-    <child location='releases/1.0.0.202612181258'/>
+    <child location='releases/1.0.0.202612181435'/>
   </children>
 </repository>
