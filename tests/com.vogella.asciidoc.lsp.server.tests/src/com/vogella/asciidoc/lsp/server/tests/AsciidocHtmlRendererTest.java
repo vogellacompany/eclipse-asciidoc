@@ -125,6 +125,49 @@ public class AsciidocHtmlRendererTest {
     }
 
     @Test
+    public void testTableKeepsTrailingEmptyCell() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "[cols=\"3\"]\n|===\n|a |b |\n|c |d |e\n|===";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<tr><td>a</td><td>b</td><td></td></tr>"), html);
+        assertTrue(html.contains("<tr><td>c</td><td>d</td><td>e</td></tr>"), html);
+    }
+
+    @Test
+    public void testTableKeepsEmptyMiddleCell() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "[cols=\"3\"]\n|===\n|a ||c\n|===";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<tr><td>a</td><td></td><td>c</td></tr>"), html);
+    }
+
+    @Test
+    public void testTableKeepsEmptyFirstCell() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "[cols=\"3\"]\n|===\n||b |c\n|===";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<tr><td></td><td>b</td><td>c</td></tr>"), html);
+    }
+
+    @Test
+    public void testTableEmptyRowDoesNotShiftFollowingRow() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "[cols=\"3\"]\n|===\n|a |b |c\n| | |\n|d |e |f\n|===";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<tr><td></td><td></td><td></td></tr>"), html);
+        assertTrue(html.contains("<tr><td>d</td><td>e</td><td>f</td></tr>"), html);
+    }
+
+    @Test
+    public void testTableLoneSeparatorLineIsEmptyCell() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "[cols=\"1\"]\n|===\n|\n|a\n|===";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<tr><td></td></tr>"), html);
+        assertTrue(html.contains("<tr><td>a</td></tr>"), html);
+    }
+
+    @Test
     public void testTableColsMultiplierAndNoHeader() {
         AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
         String text = "[cols=\"2*\",options=\"noheader\"]\n|===\n|a\n\n|b\n|c |d\n|===";
