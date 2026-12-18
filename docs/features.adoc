@@ -35,6 +35,8 @@ A `[source,lang]` attribute line adds a `language-lang` class.
 Each `|` opens a new cell, so trailing empty cells are kept and rows stay aligned.
 * Unordered, ordered and description lists, including nesting, `* [x]` checkboxes, and wrapped item text:
 a line without a marker continues the previous item.
+A list must be separated from surrounding text by an empty line;
+a marker line directly after a paragraph line is literal text, not a new list.
 * Block images (`image::target[]`) and includes (`include::target[]`).
 * Comments (`//` and `////`), thematic breaks (`'''`) and page breaks (`<<<`).
 

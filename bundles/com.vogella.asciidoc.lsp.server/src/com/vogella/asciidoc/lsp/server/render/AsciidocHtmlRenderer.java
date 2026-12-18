@@ -27,6 +27,7 @@ public class AsciidocHtmlRenderer {
 	private static final Pattern ID_LINE = Pattern.compile("^\\[#([^\\]]+)\\]\\s*$");
 	private static final Pattern ATTR_BLOCK = Pattern.compile("^\\[(.*)\\]\\s*$");
 	private static final Pattern LIST_ITEM = Pattern.compile("^(\\*+|-|\\.+)\\s+(.*)$");
+	private static final Pattern BLOCK_TITLE = Pattern.compile("^\\.[^\\s.].*$");
 	private static final Pattern DLIST_ITEM = Pattern.compile("^(.*?)::\\s+(.*)$");
 	private static final Pattern ADMONITION_PARA = Pattern.compile("^(NOTE|TIP|IMPORTANT|WARNING|CAUTION):\\s+(.*)$");
 	private static final Pattern BLOCK_IMAGE = Pattern.compile("^image::([^\\[]+)\\[(.*)\\]\\s*$");
@@ -438,7 +439,7 @@ public class AsciidocHtmlRenderer {
 			while (i < lines.size()) {
 				int startI = i;
 				String l = lines.get(i).strip();
-				if (l.isEmpty() || (isParagraphBreak(l) && !DLIST_ITEM.matcher(l).matches())) break;
+				if (l.isEmpty() || isParagraphBreak(l)) break;
 				Matcher dlm = DLIST_ITEM.matcher(l);
 				if (dlm.matches()) {
 					out.append("<dt>").append(inline(dlm.group(1).strip())).append("</dt>\n");
@@ -460,7 +461,7 @@ public class AsciidocHtmlRenderer {
 			while (i < lines.size()) {
 				int startI = i;
 				String l = lines.get(i).strip();
-				if (l.isEmpty() || (isParagraphBreak(l) && !LIST_ITEM.matcher(l).matches())) break;
+				if (l.isEmpty() || isParagraphBreak(l) || BLOCK_TITLE.matcher(l).matches()) break;
 				Matcher lm = LIST_ITEM.matcher(l);
 				if (lm.matches() && lm.group(1).equals(marker)) {
 					String content = lm.group(2).strip();
@@ -574,8 +575,7 @@ public class AsciidocHtmlRenderer {
 		return HEADING.matcher(line).matches() || ATTRIBUTE_ENTRY.matcher(line).matches() || 
 			ANCHOR.matcher(line).matches() || ID_LINE.matcher(line).matches() ||
 			BLOCK_IMAGE.matcher(line).matches() || INCLUDE.matcher(line).matches() || TOC_MACRO.matcher(s).matches() ||
-			ADMONITION_PARA.matcher(line).matches() ||
-			LIST_ITEM.matcher(s).matches() || DLIST_ITEM.matcher(s).matches();
+			ADMONITION_PARA.matcher(line).matches();
 	}
 
 	private void appendParagraph(StringBuilder out, List<String> para, String title) {
