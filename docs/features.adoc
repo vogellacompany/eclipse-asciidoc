@@ -33,7 +33,8 @@ A `[source,lang]` attribute line adds a `language-lang` class.
 * Admonitions, both as a paragraph (`NOTE: text`) and as a block with a preceding `[NOTE]` line.
 * Tables (`|===`), with the first row rendered as a header when it is followed by an empty line or the block carries `[options="header"]`.
 Each `|` opens a new cell, so trailing empty cells are kept and rows stay aligned.
-* Unordered, ordered and description lists, including nesting and `* [x]` checkboxes.
+* Unordered, ordered and description lists, including nesting, `* [x]` checkboxes, and wrapped item text:
+a line without a marker continues the previous item.
 * Block images (`image::target[]`) and includes (`include::target[]`).
 * Comments (`//` and `////`), thematic breaks (`'''`) and page breaks (`<<<`).
 

@@ -50,6 +50,50 @@ public class AsciidocHtmlRendererTest {
     }
 
     @Test
+    public void testListWrapsContinuationLines() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "* Item 1\n* Item 2\nlong\nline\n* Item 3";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<ul>\n<li>Item 1</li>\n<li>Item 2 long line</li>\n<li>Item 3</li>\n</ul>"), html);
+        assertEquals(1, countOccurrences(html, "<ul>"), html);
+        assertFalse(html.contains("<p>long"), html);
+    }
+
+    @Test
+    public void testListWrapsContinuationLinesInOrderedList() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = ". One\nwrapped part";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<ol>\n<li>One wrapped part</li>\n</ol>"), html);
+    }
+
+    @Test
+    public void testListBreaksOnDifferentListKind() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "* Item 1\n. One";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<ul>\n<li>Item 1</li>\n</ul>"), html);
+        assertTrue(html.contains("<ol>\n<li>One</li>\n</ol>"), html);
+    }
+
+    @Test
+    public void testListContinuationAfterNestedList() {
+        AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
+        String text = "* Item 1\n** Item 2\nwrapped";
+        String html = renderer.render(text, RenderOptions.simple(tempDir));
+        assertTrue(html.contains("<li>Item 1<ul>\n<li>Item 2 wrapped</li>\n</ul>\n</li>\n</ul>"), html);
+    }
+
+    private static int countOccurrences(String text, String needle) {
+        int count = 0, idx = 0;
+        while ((idx = text.indexOf(needle, idx)) >= 0) {
+            count++;
+            idx += needle.length();
+        }
+        return count;
+    }
+
+    @Test
     public void testPlantUmlBlockRendersSvg() {
         AsciidocHtmlRenderer renderer = new AsciidocHtmlRenderer();
         String text = ".Greeting\n[plantuml, greeting, svg]\n----\nAlice -> Bob: hello\n----";

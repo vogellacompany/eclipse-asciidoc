@@ -479,8 +479,15 @@ public class AsciidocHtmlRenderer {
 					}
 					i = parseLists(lines, i, out, includeDepth, includedPaths);
 					out.append("</li>\n");
+				} else if (lm.matches()) {
+					break; // Different kind of list, pop back up
+				} else if (out.length() >= 6 && out.substring(out.length() - 6).equals("</li>\n")) {
+					// wrapped item text: a plain line continues the open <li>
+					out.setLength(out.length() - 6);
+					out.append(" ").append(inline(l)).append("</li>\n");
+					i++;
 				} else {
-					break; // Different kind of list or smaller indent, pop back up
+					break; // fail-safe
 				}
 				if (i == startI) break; // fail-safe to prevent infinite loop
 			}
