@@ -503,7 +503,7 @@ public class AsciidocHtmlRenderer {
 			if (bl.isEmpty()) {
 				continue;
 			}
-			String[] parts = bl.split("\\|");
+			String[] parts = bl.split("\\|", -1);
 			// text before the first separator continues the previous cell
 			if (!parts[0].isBlank() && !cells.isEmpty()) {
 				int last = cells.size() - 1;
