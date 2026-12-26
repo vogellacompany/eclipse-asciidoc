@@ -10,6 +10,7 @@ import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.ui.IEditorInput;
+import org.eclipse.ui.IEditorPart;
 import org.eclipse.ui.IEditorSite;
 import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.ide.IDE;
@@ -42,6 +43,9 @@ public class AsciidocEditor extends MultiPageEditorPart implements IGotoMarker {
 
 	/** Marks a Mermaid diagram in the rendered preview, see {@link MermaidScript}. */
 	private static final String MERMAID_BLOCK = "<pre class=\"mermaid\">";
+
+	/** The document the preview listens to, null while the Preview page is hidden. */
+	private IDocument observedDocument;
 
 	private final Runnable refreshRunnable = this::refreshPreview;
 	private final IDocumentListener documentListener = new IDocumentListener() {
@@ -185,18 +189,37 @@ public class AsciidocEditor extends MultiPageEditorPart implements IGotoMarker {
 	@Override
 	protected void pageChange(int newPageIndex) {
 		super.pageChange(newPageIndex);
-		IDocument document = getDocument();
 		if (newPageIndex == 1) {
-			if (document != null) {
-				document.addDocumentListener(documentListener);
-			}
+			observeDocument(getDocument());
 			refreshPreview();
 		} else {
-			if (document != null) {
-				document.removeDocumentListener(documentListener);
-			}
+			observeDocument(null);
 			Display.getDefault().timerExec(-1, refreshRunnable);
 		}
+	}
+
+	private void observeDocument(IDocument document) {
+		if (observedDocument != null) {
+			observedDocument.removeDocumentListener(documentListener);
+		}
+		observedDocument = document;
+		if (observedDocument != null) {
+			observedDocument.addDocumentListener(documentListener);
+		}
+	}
+
+	/** Follows the Source page to its new input after a Save As, rename or move. */
+	@Override
+	protected void handlePropertyChange(int propertyId) {
+		if (propertyId == IEditorPart.PROP_INPUT) {
+			setInput(sourceEditor.getEditorInput());
+			setPartName(getEditorInput().getName());
+			if (getActivePage() == 1) {
+				observeDocument(getDocument());
+				refreshPreview();
+			}
+		}
+		super.handlePropertyChange(propertyId);
 	}
 
 	@Override
@@ -213,8 +236,6 @@ public class AsciidocEditor extends MultiPageEditorPart implements IGotoMarker {
 	@Override
 	public void doSaveAs() {
 		sourceEditor.doSaveAs();
-		setInput(sourceEditor.getEditorInput());
-		setPartName(getEditorInput().getName());
 	}
 
 	@Override
@@ -241,10 +262,7 @@ public class AsciidocEditor extends MultiPageEditorPart implements IGotoMarker {
 
 	@Override
 	public void dispose() {
-		IDocument document = getDocument();
-		if (document != null) {
-			document.removeDocumentListener(documentListener);
-		}
+		observeDocument(null);
 		Display.getDefault().timerExec(-1, refreshRunnable);
 		if (browser != null && !browser.isDisposed()) {
 			browser.dispose();
