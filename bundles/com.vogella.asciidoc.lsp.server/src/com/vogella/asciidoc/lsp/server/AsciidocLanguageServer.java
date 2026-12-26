@@ -14,12 +14,11 @@ import org.eclipse.lsp4j.services.WorkspaceService;
 
 public class AsciidocLanguageServer implements AsciidocLanguageServerApi {
 
-	private TextDocumentService textService;
-	private WorkspaceService workspaceService;
-	LanguageClient client;
+	private final AsciidocTextDocumentService textService;
+	private final WorkspaceService workspaceService;
 
 	public AsciidocLanguageServer() {
-		textService = new AsciidocTextDocumentService(this);
+		textService = new AsciidocTextDocumentService();
 		workspaceService = new AsciidocWorkspaceService();
 	}
 
@@ -57,7 +56,7 @@ public class AsciidocLanguageServer implements AsciidocLanguageServerApi {
 
 	@Override
 	public CompletableFuture<String> preview(TextDocumentIdentifier document) {
-		return ((AsciidocTextDocumentService) textService).preview(document.getUri());
+		return textService.preview(document.getUri());
 	}
 
 	@Override
@@ -66,7 +65,7 @@ public class AsciidocLanguageServer implements AsciidocLanguageServerApi {
 	}
 
 	public void setRemoteProxy(LanguageClient remoteProxy) {
-		this.client = remoteProxy;
+		textService.setClient(remoteProxy);
 	}
 
 }

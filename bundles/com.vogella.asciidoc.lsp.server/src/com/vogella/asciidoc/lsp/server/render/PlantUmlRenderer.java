@@ -48,7 +48,7 @@ final class PlantUmlRenderer {
 			return svg.strip();
 		} catch (Exception | LinkageError e) {
 			return "<span class=\"error\">PlantUML diagram could not be rendered: "
-					+ AsciidocHtmlRenderer.escape(String.valueOf(e.getMessage())) + "</span>";
+					+ Html.escape(String.valueOf(e.getMessage())) + "</span>";
 		}
 	}
 }

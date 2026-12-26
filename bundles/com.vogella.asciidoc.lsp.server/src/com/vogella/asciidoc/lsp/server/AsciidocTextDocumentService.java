@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import com.vogella.asciidoc.lsp.server.render.AsciidocHtmlRenderer;
+import com.vogella.asciidoc.lsp.server.render.ImageLookup;
 import com.vogella.asciidoc.lsp.server.render.RenderOptions;
 
 import org.eclipse.lsp4j.CompletionItem;
@@ -51,18 +52,18 @@ import org.eclipse.lsp4j.SymbolInformation;
 import org.eclipse.lsp4j.SymbolKind;
 import org.eclipse.lsp4j.TextEdit;
 import org.eclipse.lsp4j.jsonrpc.messages.Either;
+import org.eclipse.lsp4j.services.LanguageClient;
 import org.eclipse.lsp4j.services.TextDocumentService;
 
 public class AsciidocTextDocumentService implements TextDocumentService {
-	/** Tried in order when an image is not found through {@code imagesdir}. */
-	private static final List<String> IMAGE_FALLBACK_DIRS = List.of("images", "img");
-
 	private final Map<String, AsciidocDocumentModel> docs = Collections.synchronizedMap(new HashMap<>());
 
-	private final AsciidocLanguageServer languageServer;
+	private final Object publishLock = new Object();
 
-	public AsciidocTextDocumentService(AsciidocLanguageServer languageServer) {
-		this.languageServer = languageServer;
+	private volatile LanguageClient client;
+
+	void setClient(LanguageClient client) {
+		this.client = client;
 	}
 
 	/** Renders the in-memory content of the document to a complete HTML page. */
@@ -417,8 +418,8 @@ public class AsciidocTextDocumentService implements TextDocumentService {
 					Location loc = resolveFileLocation(uri, filename);
 					if (loc != null) targetUri = loc.getUri();
 				} else if ("image".equals(type)) {
-					File imageFile = resolveImageFile(uri, model, path);
-					if (imageFile != null) targetUri = imageFile.toPath().normalize().toUri().toString();
+					Path image = resolveImage(uri, model, path);
+					if (image != null) targetUri = image.toUri().toString();
 				} else {
 					Location loc = resolveFileLocation(uri, path);
 					if (loc != null) targetUri = loc.getUri();
@@ -513,11 +514,11 @@ public class AsciidocTextDocumentService implements TextDocumentService {
 							String imageName = macro.target;
 							if (!imageName.isEmpty()) {
 								try {
-									File imgFile = resolveImageFile(uri, model, imageName);
+									Path image = resolveImage(uri, model, imageName);
 
 									Hover hover = new Hover();
-									if (imgFile != null) {
-										String imgUri = imgFile.toURI().toString();
+									if (image != null) {
+										String imgUri = image.toUri().toString();
 										String content = String.format("![%s](%s)", imageName, imgUri);
 										hover.setContents(new MarkupContent(MarkupKind.MARKDOWN, content));
 									} else {
@@ -569,9 +570,9 @@ public class AsciidocTextDocumentService implements TextDocumentService {
 						return CompletableFuture.completedFuture(Either.forLeft(Collections.singletonList(loc)));
 					}
 				} else if ("image".equals(macro.type)) {
-					File imageFile = resolveImageFile(uri, model, path);
-					if (imageFile != null) {
-						Location loc = new Location(imageFile.toPath().normalize().toUri().toString(),
+					Path image = resolveImage(uri, model, path);
+					if (image != null) {
+						Location loc = new Location(image.toUri().toString(),
 								new Range(new Position(0, 0), new Position(0, 0)));
 						return CompletableFuture.completedFuture(Either.forLeft(Collections.singletonList(loc)));
 					}
@@ -636,33 +637,12 @@ public class AsciidocTextDocumentService implements TextDocumentService {
 	}
 
 	/** Resolves an image target against the document directory and the {@code imagesdir} attribute. */
-	private File resolveImageFile(String documentUri, AsciidocDocumentModel model, String target) {
+	private Path resolveImage(String documentUri, AsciidocDocumentModel model, String target) {
 		try {
-			File parentDir = new File(new URI(documentUri)).getParentFile();
-			String imagesdir = model.getAttributes().getOrDefault("imagesdir", "");
-			for (String dir : imageSearchDirs(imagesdir)) {
-				File base = dir.isEmpty() ? parentDir : new File(parentDir, dir);
-				File file = new File(base, target);
-				if (file.exists()) {
-					return file;
-				}
-			}
-			return null;
+			return ImageLookup.find(Paths.get(URI.create(documentUri)).getParent(), model.getAttributes().get("imagesdir"), target);
 		} catch (Exception e) {
 			return null;
 		}
-	}
-
-	/** The directories an image target is looked up in, {@code imagesdir} first, then the conventional folders. */
-	private static List<String> imageSearchDirs(String imagesdir) {
-		List<String> dirs = new ArrayList<>();
-		dirs.add(imagesdir);
-		for (String fallback : IMAGE_FALLBACK_DIRS) {
-			if (!fallback.equals(imagesdir)) {
-				dirs.add(fallback);
-			}
-		}
-		return dirs;
 	}
 
 	private Location resolveFileLocation(String baseUri, String relativePath) {
@@ -749,25 +729,32 @@ public class AsciidocTextDocumentService implements TextDocumentService {
 	public void didOpen(DidOpenTextDocumentParams params) {
 		AsciidocDocumentModel model = new AsciidocDocumentModel(params.getTextDocument().getText());
 		this.docs.put(params.getTextDocument().getUri(), model);
-		CompletableFuture.runAsync(() -> languageServer.client
-				.publishDiagnostics(new PublishDiagnosticsParams(params.getTextDocument().getUri(), validate(params.getTextDocument().getUri(), model))));
-
+		publishDiagnostics(params.getTextDocument().getUri(), model);
 	}
 
 	@Override
 	public void didChange(DidChangeTextDocumentParams params) {
 		AsciidocDocumentModel model = new AsciidocDocumentModel(params.getContentChanges().get(0).getText());
 		this.docs.put(params.getTextDocument().getUri(), model);
-		CompletableFuture.runAsync(() -> languageServer.client
-				.publishDiagnostics(new PublishDiagnosticsParams(params.getTextDocument().getUri(), validate(params.getTextDocument().getUri(), model))));
-
+		publishDiagnostics(params.getTextDocument().getUri(), model);
 	}
 
 	@Override
 	public void didClose(DidCloseTextDocumentParams params) {
 		this.docs.remove(params.getTextDocument().getUri());
-		CompletableFuture.runAsync(() -> languageServer.client
-				.publishDiagnostics(new PublishDiagnosticsParams(params.getTextDocument().getUri(), Collections.emptyList())));
+		publishDiagnostics(params.getTextDocument().getUri(), null);
+	}
+
+	/** Validates in the background and drops the result when the document has changed since; a null model clears it. */
+	private void publishDiagnostics(String uri, AsciidocDocumentModel model) {
+		CompletableFuture.runAsync(() -> {
+			List<Diagnostic> diagnostics = model == null ? Collections.emptyList() : validate(uri, model);
+			synchronized (publishLock) {
+				if (docs.get(uri) == model) {
+					client.publishDiagnostics(new PublishDiagnosticsParams(uri, diagnostics));
+				}
+			}
+		});
 	}
 	
 	@Override
@@ -821,16 +808,7 @@ public class AsciidocTextDocumentService implements TextDocumentService {
 				}
 			} else if ("image".equals(macro.type)) {
 				if (baseDir != null) {
-					String imagesdir = model.getAttributes().getOrDefault("imagesdir", "");
-					boolean found = false;
-					for (String dir : imageSearchDirs(imagesdir)) {
-						Path targetPath = dir.isEmpty() ? baseDir : baseDir.resolve(dir);
-						if (targetPath.resolve(macro.target).toFile().exists()) {
-							found = true;
-							break;
-						}
-					}
-					if (!found) {
+					if (ImageLookup.find(baseDir, model.getAttributes().get("imagesdir"), macro.target) == null) {
 						Diagnostic d = new Diagnostic();
 						d.setSeverity(DiagnosticSeverity.Warning);
 						d.setMessage("Image file not found: " + macro.target);
