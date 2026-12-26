@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.vogella.asciidoc.lsp.server.render.SectionIds;
+
 public class AsciidocDocumentModel {
 
 	public static class DocumentLine {
@@ -37,10 +39,7 @@ public class AsciidocDocumentModel {
 			if (explicitId != null && !explicitId.isEmpty()) {
 				this.id = explicitId;
 			} else {
-				String lower = title.toLowerCase();
-				String replaced = lower.replaceAll("[^a-z0-9]+", "_");
-				replaced = replaced.replaceAll("^_+", "").replaceAll("_+$", "");
-				this.id = "_" + replaced;
+				this.id = SectionIds.of(title);
 			}
 		}
 	}
@@ -95,7 +94,7 @@ public class AsciidocDocumentModel {
 	private final List<BlockRange> blocks = new ArrayList<>();
 
 	private static final Pattern HEADING_PATTERN = Pattern.compile("^(={1,6})\\s+(.+?)\\s*(=+\\s*)?$");
-	private static final Pattern ATTRIBUTE_PATTERN = Pattern.compile("^:([\\w-]+):(.*)$");
+	private static final Pattern ATTRIBUTE_PATTERN = Pattern.compile("^:(!?)([\\w-]+)(!?):(.*)$");
 	private static final Pattern ANCHOR_PATTERN = Pattern.compile("\\[\\[([^\\]]+)\\]\\]|\\[#([^\\]]+)\\]");
 	private static final Pattern MACRO_PATTERN = Pattern.compile("(include|image|link|xref):[:]?([^\\s\\[\\]]+)\\[([^\\]]*)\\]|<<([^>,]+)(?:,([^>]*))?>>|(?<!link:)(https?://[^\\s\\[\\]]+)");
 
@@ -136,7 +135,11 @@ public class AsciidocDocumentModel {
 					
 					Matcher attr = ATTRIBUTE_PATTERN.matcher(lineText);
 					if (attr.matches()) {
-						attributes.put(attr.group(1), attr.group(2).trim());
+						if (attr.group(1).isEmpty() && attr.group(3).isEmpty()) {
+							attributes.put(attr.group(2), attr.group(4).trim());
+						} else {
+							attributes.remove(attr.group(2));
+						}
 					}
 					
 					Matcher anchor = ANCHOR_PATTERN.matcher(lineText);

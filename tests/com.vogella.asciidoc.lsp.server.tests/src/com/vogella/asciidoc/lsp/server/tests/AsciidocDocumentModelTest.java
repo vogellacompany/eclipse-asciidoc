@@ -1,7 +1,8 @@
 package com.vogella.asciidoc.lsp.server.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -53,5 +54,13 @@ public class AsciidocDocumentModelTest {
         assertEquals("-", model.getBlocks().get(0).delimiter);
         assertEquals(8, model.getBlocks().get(0).startLine);
         assertEquals(10, model.getBlocks().get(0).endLine);
+    }
+
+    @Test
+    public void testUnsetAttribute() {
+        AsciidocDocumentModel model = new AsciidocDocumentModel(
+                ":imagesdir: assets\n:toc:\n:author: John Doe\n:!imagesdir:\n:toc!:\n");
+
+        assertEquals(Map.of("author", "John Doe"), model.getAttributes());
     }
 }

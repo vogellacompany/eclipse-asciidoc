@@ -7,14 +7,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.TimeUnit;
 
 import org.eclipse.lsp4j.Diagnostic;
+import org.eclipse.lsp4j.DidChangeTextDocumentParams;
 import org.eclipse.lsp4j.DidOpenTextDocumentParams;
 import org.eclipse.lsp4j.MessageActionItem;
 import org.eclipse.lsp4j.MessageParams;
 import org.eclipse.lsp4j.PublishDiagnosticsParams;
 import org.eclipse.lsp4j.ShowMessageRequestParams;
+import org.eclipse.lsp4j.TextDocumentContentChangeEvent;
 import org.eclipse.lsp4j.TextDocumentItem;
+import org.eclipse.lsp4j.VersionedTextDocumentIdentifier;
 import org.eclipse.lsp4j.services.LanguageClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +37,7 @@ class AsciidocDiagnosticsTest {
 	private AsciidocLanguageServer server;
 	private AsciidocTextDocumentService service;
 	private CompletableFuture<List<Diagnostic>> diagnosticsFuture;
+	private final List<List<Diagnostic>> published = new CopyOnWriteArrayList<>();
 
 	@BeforeEach
 	void setUp() {
@@ -43,6 +50,7 @@ class AsciidocDiagnosticsTest {
 			public void telemetryEvent(Object object) {}
 			@Override
 			public void publishDiagnostics(PublishDiagnosticsParams params) {
+				published.add(params.getDiagnostics());
 				diagnosticsFuture.complete(params.getDiagnostics());
 			}
 			@Override
@@ -111,5 +119,31 @@ class AsciidocDiagnosticsTest {
 
 		assertTrue(diagnostics.stream().noneMatch(d -> String.valueOf(d.getMessage()).contains("Image file not found")),
 				"Images in images/ and img/ should resolve");
+	}
+
+	@Test
+	void testImageAfterUnsetImagesdirIsNotReported() throws Exception {
+		Files.writeString(tempDir.resolve("found.png"), "x");
+		String content = ":imagesdir: assets\n:!imagesdir:\n\nimage::found.png[]\n";
+
+		service.didOpen(new DidOpenTextDocumentParams(
+				new TextDocumentItem(tempDir.resolve("doc.adoc").toUri().toString(), "asciidoc", 1, content)));
+
+		assertEquals(List.of(), diagnosticsFuture.get(5, TimeUnit.SECONDS));
+	}
+
+	@Test
+	void testLastPublishedDiagnosticsBelongToTheLatestContent() {
+		String uri = tempDir.resolve("doc.adoc").toUri().toString();
+		// the slow validation of the broken content must not overwrite the result of the fixed one
+		String broken = "xref:missing_id[]\n".repeat(500);
+		for (int i = 0; i < 100; i++) {
+			service.didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(uri, "asciidoc", 1, broken)));
+			service.didChange(new DidChangeTextDocumentParams(new VersionedTextDocumentIdentifier(uri, 2),
+					List.of(new TextDocumentContentChangeEvent("fixed\n"))));
+			assertTrue(ForkJoinPool.commonPool().awaitQuiescence(5, TimeUnit.SECONDS));
+
+			assertEquals(0, published.getLast().size());
+		}
 	}
 }

@@ -1,6 +1,8 @@
 
 package com.vogella.asciidoc.lsp.server.render;
 
+import static com.vogella.asciidoc.lsp.server.render.Html.escape;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,9 +45,6 @@ public class AsciidocHtmlRenderer {
 
 	private record Section(int level, String id, String title) {
 	}
-
-	/** Tried in order when an image is not found through {@code imagesdir}. */
-	private static final List<String> IMAGE_FALLBACK_DIRS = List.of("images", "img");
 
 	private final Map<String, String> attributes = new LinkedHashMap<>();
 	private final List<Section> sections = new ArrayList<>();
@@ -224,7 +223,7 @@ public class AsciidocHtmlRenderer {
 			if (heading.matches()) {
 				int level = heading.group(1).length();
 				String title = heading.group(2).strip();
-				String id = pendingId != null ? pendingId : slug(title);
+				String id = pendingId != null ? pendingId : SectionIds.of(title);
 				boolean section = blockNesting == 0 && !"discrete".equals(pendingAttrs.get("style"));
 				if (section && level == 2 && !preambleMarked) {
 					out.append(TOC_AT_PREAMBLE).append("\n");
@@ -709,7 +708,7 @@ public class AsciidocHtmlRenderer {
 	}
 
 	private String resolveImage(String target) {
-		Path p = locateImage(target);
+		Path p = ImageLookup.find(options.baseDir(), attributes.get("imagesdir"), target);
 		if (p == null) {
 			return null;
 		}
@@ -733,28 +732,6 @@ public class AsciidocHtmlRenderer {
 			} catch (IOException e) {}
 		}
 		return p.toUri().toString();
-	}
-
-	/** Looks the target up through {@code imagesdir}, then in the conventional image folders. */
-	private Path locateImage(String target) {
-		String imagesdir = attributes.getOrDefault("imagesdir", "");
-		List<String> dirs = new ArrayList<>();
-		dirs.add(imagesdir);
-		for (String fallback : IMAGE_FALLBACK_DIRS) {
-			if (!fallback.equals(imagesdir)) {
-				dirs.add(fallback);
-			}
-		}
-		for (String dir : dirs) {
-			Path p = Path.of(dir, target);
-			if (options.baseDir() != null) {
-				p = options.baseDir().resolve(p).normalize();
-			}
-			if (Files.isRegularFile(p)) {
-				return p;
-			}
-		}
-		return null;
 	}
 
 	private String substituteAttributes(String s) {
@@ -793,28 +770,6 @@ public class AsciidocHtmlRenderer {
 			}
 		}
 		return lines;
-	}
-
-	static String slug(String title) {
-		String lower = title.toLowerCase();
-		String replaced = lower.replaceAll("[^a-z0-9]+", "_");
-		replaced = replaced.replaceAll("^_+", "").replaceAll("_+$", "");
-		return "_" + replaced;
-	}
-
-	static String escape(String s) {
-		StringBuilder sb = new StringBuilder(s.length());
-		for (int i = 0; i < s.length(); i++) {
-			char c = s.charAt(i);
-			switch (c) {
-			case '&' -> sb.append("&amp;");
-			case '<' -> sb.append("&lt;");
-			case '>' -> sb.append("&gt;");
-			case '"' -> sb.append("&quot;");
-			default -> sb.append(c);
-			}
-		}
-		return sb.toString();
 	}
 
 	/** The diagram type of a block style such as {@code plantuml, name, svg}, or null for other blocks. */
