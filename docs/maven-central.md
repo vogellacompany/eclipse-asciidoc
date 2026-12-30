@@ -12,6 +12,7 @@ Run it in a terminal where `gpg` can ask for the passphrase:
 ```
 
 Features and bundles without Java publish placeholder sources and javadoc jars, switched on by `central.placeholder.phase` in their `build.properties` or `pom.xml`.
+Every bundle and feature sets `tycho.pomless.parent = ../..`, because its published pom would otherwise name the `bundles` or `features` aggregator as parent, which is not on Central.
 
 `--dry-run` builds and signs the deployment and lists it without uploading.
 The real run publishes as soon as Central's validation passes; a published version can never be changed or removed.
